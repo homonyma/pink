@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finální 3D Pink Kalkulačka</title>
+    <style>
+        :root {
+            --bg: #f3f4f7;
+            --pink-accent: #be185d; /* Sytě růžová pro operátory */
+            --pink-soft: #fce7f3;   /* Jemná růžová pro speciální funkce */
+            --shadow-out: 8px 8px 16px #d1d1d1, -6px -6px 12px #ffffff;
+            --shadow-in: inset 5px 5px 10px #d1d1d1, inset -3px -3px 6px #ffffff;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: var(--bg);
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .calc-body {
+            background: var(--bg);
+            width: 260px;
+            padding: 20px;
+            border-radius: 35px;
+            box-shadow: var(--shadow-out);
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.8);
+        }
+
+        .hist-toggle {
+            font-size: 0.6rem;
+            text-align: center;
+            color: #888;
+            cursor: pointer;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        #display {
+            width: 100%;
+            height: 55px;
+            background: var(--bg);
+            border-radius: 15px;
+            box-shadow: var(--shadow-in);
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            font-size: 1.3rem;
+            color: #4b001d;
+            font-weight: 700;
+            margin-bottom: 20px;
+            padding: 0 15px;
+            box-sizing: border-box;
+            overflow-x: auto;
+            white-space: nowrap;
+            scrollbar-width: none;
+        }
+
+        #display::-webkit-scrollbar { display: none; }
+
+        .history-panel {
+            position: absolute;
+            bottom: 0; left: 0; width: 100%; height: 75%;
+            background: rgba(243, 244, 247, 0.98);
+            backdrop-filter: blur(5px);
+            z-index: 100;
+            transform: translateY(100%);
+            transition: transform 0.3s ease;
+            padding: 15px;
+            box-sizing: border-box;
+            border-top: 1px solid #ddd;
+        }
+        .history-panel.open { transform: translateY(0); }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        button {
+            aspect-ratio: 1;
+            border: none;
+            border-radius: 12px;
+            background: var(--bg);
+            color: var(--pink-accent);
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            box-shadow: 4px 4px 8px #d1d1d1, -3px -3px 6px #ffffff;
+            transition: all 0.1s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        button:active {
+            box-shadow: inset 3px 3px 6px #d1d1d1, inset -2px -2px 4px #ffffff;
+            transform: scale(0.96);
+        }
+
+        /* SYTĚ RŮŽOVÁ JEN PRO OPERÁTORY */
+        .btn-op {
+            background: var(--pink-accent);
+            color: white;
+            box-shadow: 4px 4px 8px #a3a3a3, -2px -2px 6px #ffffff;
+        }
+
+        /* JEMNÁ RŮŽOVÁ PRO OSTATNÍ FUNKCE */
+        .btn-spec {
+            background: var(--pink-soft);
+            color: var(--pink-accent);
+        }
+
+        .btn-equal {
+            grid-column: span 4;
+            aspect-ratio: auto;
+            height: 45px;
+            margin-top: 5px;
+            background: var(--pink-accent);
+            color: white;
+        }
+
+        .btn-small { font-size: 0.65rem; }
+
+        .hist-item { font-size: 0.75rem; padding: 5px; border-bottom: 1px solid #eee; text-align: right; color: #555; }
+    </style>
+</head>
+<body>
+
+<div class="calc-body">
+    <div class="hist-toggle" onclick="toggleHist()">● historie ●</div>
+    <div id="display">0</div>
+
+    <div id="histPanel" class="history-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <b style="font-size:0.7rem;">HISTORIE</b>
+            <span onclick="clearHist()" style="cursor:pointer; font-size:0.6rem; color:red;">SMAZAT</span>
+        </div>
+        <div id="histList" style="height:120px; overflow-y:auto;"></div>
+        <button onclick="toggleHist()" style="aspect-ratio:auto; height:30px; width:100%; margin-top:10px; font-size:0.7rem; background: #ddd; color: #333;">ZAVŘÍT</button>
+    </div>
+
+    <div class="grid">
+        <!-- Funkce v jemné růžové -->
+        <button class="btn-small btn-spec" onclick="clearDisplay()">AC</button>
+        <button class="btn-small btn-spec" onclick="copyToClipboard()">C+C</button>
+        <button class="btn-small btn-spec" onclick="multiplyBySpecial()">x1.21</button>
+        <button class="btn-small btn-spec" onclick="divideBySpecial()">:1.21</button>
+        
+        <!-- Čísla (neumorfní bílá) a operátory (sytě růžová) -->
+        <button onclick="appendToDisplay('7')">7</button>
+        <button onclick="appendToDisplay('8')">8</button>
+        <button onclick="appendToDisplay('9')">9</button>
+        <button class="btn-op" onclick="updateOperator('*')">×</button>
+        
+        <button onclick="appendToDisplay('4')">4</button>
+        <button onclick="appendToDisplay('5')">5</button>
+        <button onclick="appendToDisplay('6')">6</button>
+        <button class="btn-op" onclick="updateOperator('/')">÷</button>
+        
+        <button onclick="appendToDisplay('1')">1</button>
+        <button onclick="appendToDisplay('2')">2</button>
+        <button onclick="appendToDisplay('3')">3</button>
+        <button class="btn-op" onclick="updateOperator('-')">−</button>
+        
+        <button onclick="appendToDisplay('0')">0</button>
+        <button onclick="appendToDisplay('.')">,</button>
+        <button class="btn-small btn-spec" onclick="calculatePercent(10)">10%</button>
+        <button class="btn-op" onclick="updateOperator('+')">+</button>
+
+        <button class="btn-equal" onclick="calculate()">=</button>
+    </div>
+</div>
+
+<script>
+    let currentInput = "";
+    const display = document.getElementById('display');
+    const histList = document.getElementById('histList');
+    const histPanel = document.getElementById('histPanel');
+
+    function updateDisplay(v) { 
+        display.innerText = v || "0";
+        display.scrollLeft = display.scrollWidth;
+    }
+
+    function appendToDisplay(c) {
+        // Zabrání více tečkám v jednom čísle
+        if (c === '.' && currentInput.split(/[\+\-\*\/]/).pop().includes('.')) return;
+        currentInput += c;
+        updateDisplay(currentInput);
+    }
+
+    function updateOperator(o) {
+        if (currentInput === "") return;
+        // Pokud je poslední znak operátor, nahradí ho novým
+        if (['+','-','*','/'].includes(currentInput.slice(-1))) {
+            currentInput = currentInput.slice(0, -1) + o;
+        } else {
+            currentInput += o;
+        }
+        updateDisplay(currentInput);
+    }
+
+    function clearDisplay() { currentInput = ""; updateDisplay("0"); }
+    function toggleHist() { histPanel.classList.toggle('open'); }
+    function clearHist() { histList.innerHTML = ""; }
+
+    function calculate() {
+        try {
+            if (currentInput) {
+                // Nahrazení vizuálních čárek tečkami pro eval
+                let cleanInput = currentInput.replace(/,/g, '.');
+                let res = eval(cleanInput);
+                let fRes = Number.isInteger(res) ? res.toString() : parseFloat(res.toFixed(6)).toString();
+                
+                const item = document.createElement('div');
+                item.className = 'hist-item';
+                item.innerText = `${currentInput} = ${fRes}`;
+                histList.prepend(item);
+                
+                currentInput = fRes;
+                updateDisplay(fRes);
+            }
+        } catch { updateDisplay("Chyba"); currentInput = ""; }
+    }
+
+    function calculatePercent(p) { 
+        try { 
+            let val = eval(currentInput || "0");
+            currentInput = (val * (p/100)).toString(); 
+            updateDisplay(currentInput); 
+        } catch { updateDisplay("Chyba"); } 
+    }
+
+    function multiplyBySpecial() { 
+        try { 
+            let val = eval(currentInput || "0");
+            currentInput = parseFloat((val * 1.21).toFixed(4)).toString(); 
+            updateDisplay(currentInput); 
+        } catch { updateDisplay("Chyba"); } 
+    }
+
+    function divideBySpecial() { 
+        try { 
+            let val = eval(currentInput || "0");
+            currentInput = parseFloat((val / 1.21).toFixed(4)).toString(); 
+            updateDisplay(currentInput); 
+        } catch { updateDisplay("Chyba"); } 
+    }
+
+    function copyToClipboard() {
+        const val = display.innerText;
+        if (val === "Chyba" || val === "0") return;
+        navigator.clipboard.writeText(val);
+        const original = val;
+        display.innerText = "❤️Vlcim te❤️";
+        setTimeout(() => { display.innerText = original; }, 1500);
+    }
+</script>
+
+</body>
+</html>
